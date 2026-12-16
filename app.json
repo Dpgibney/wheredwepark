@@ -65,7 +65,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/android-icon-monochrome.png",
+          "icon": "./assets/images/notification-icon.png",
           "color": "#2563EB"
         }
       ],
@@ -73,7 +73,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Used to attach a photo of your parking location or car.",
-          "cameraPermission": "Used to take a photo of your parking location or car."
+          "cameraPermission": "Used to take a photo of your parking location or car.",
+          "microphonePermission": false
         }
       ],
       "expo-font",
