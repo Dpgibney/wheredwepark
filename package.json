@@ -8,7 +8,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "check:releases": "test -d scripts/release-check/node_modules || npm --prefix scripts/release-check ci --silent; node scripts/release-check/check.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

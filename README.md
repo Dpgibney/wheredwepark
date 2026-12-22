@@ -77,8 +77,9 @@ A mobile app for saving where you parked, finding it again, and sharing a vehicl
 | `npm run android` | Build & run the native Android app (`expo run:android`) |
 | `npm run web` | Run in the browser |
 | `npm run lint` | Lint with `expo lint` |
+| `npm run check:releases` | Check that every app version in use still works with the database |
 
-There are no automated tests in this project.
+There are no other automated tests in this project.
 
 ## Project structure
 
@@ -94,6 +95,7 @@ components/              Shared UI (AdBanner, themed views, etc.)
 modules/park-bridge/     Custom Expo native module (Swift)
 plugins/with-park-intent/  Config plugin adding iOS App Intents / Shortcuts (Swift)
 locales/                 i18n string bundles
+scripts/release-check/   Replays each app version's requests against a local database
 supabase/                schema.sql, edge functions, SQL migrations/fixes
 ```
 
@@ -110,7 +112,7 @@ supabase/                schema.sql, edge functions, SQL migrations/fixes
 - **Storage:** parking photos live in the `parking-images` bucket at `{car_id}/{random uuid}.jpg`, a new name for every photo, served via short-lived signed URLs.
 - **Edge Functions:** `contact-support` (emails support requests via Resend), `delete-account`, and `delete-car-assets`.
 
-> The Supabase project is administered through the Supabase Dashboard (no CLI workflow). Apply `schema.sql` and the `security_fixes*.sql` files via the SQL editor.
+> The Supabase project is administered through the Supabase Dashboard (no CLI workflow). Apply `schema.sql` and the `security_fixes*.sql` files via the SQL editor. For an existing project, run `npm run check:releases -- supabase/<script>.sql` first.
 
 ## Builds (EAS)
 

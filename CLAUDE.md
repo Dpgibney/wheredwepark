@@ -16,13 +16,17 @@ npm run web
 # Lint
 npm run lint
 
+# Check that every app version in use still works with the database
+npm run check:releases                          # supabase/schema.sql as it is now
+npm run check:releases -- supabase/change.sql   # last committed schema.sql with this script on top
+
 # EAS builds
 eas build --profile development
 eas build --profile preview
 eas build --profile production
 ```
 
-There are no automated tests in this project.
+There are no other automated tests in this project.
 
 ## Environment Setup
 
@@ -87,8 +91,11 @@ This is a development-only build (requires `expo-dev-client`). Run `expo start` 
 **Minimum app version:** at launch and on return to the foreground, the app compares its build number with `app_min_versions.min_build` and shows a blocking update screen if it's older (`lib/app-version.ts`).
 
 **Rolling out backend changes:** every installed app version uses the same Supabase project, and there is no staging project.
-- Make server changes additive (new columns optional or defaulted; nothing an older version uses removed) and deploy them before the app release that needs them.
-- Only tighten or remove old behavior once old versions are gone.
+- Before applying a database script to the live project, run `npm run check:releases -- supabase/<script>.sql`. It replays the requests of every version in `scripts/release-check/releases/` against a throwaway local copy. It starts from `schema.sql`, so keep that matching the live project.
+- Make server changes additive (new columns optional or defaulted; nothing an older version uses removed) and deploy them before the app release that needs them. Additive changes can break old versions too: a new table whose primary key links two others gives PostgREST a second path between those two, and it then refuses requests that embed one in the other.
+- Only tighten or remove old behavior once old versions are gone. `supabase/app_versions.sql` counts people per version and lists the steps for retiring one.
+- When the app sends something new, add it to `scripts/release-check/releases/next.mjs` (the check fails until then). On release, copy that file to `<version>.mjs` and never edit the copy.
+- Let old and new behavior exist side by side rather than branching on the version. Where a request must behave differently per version, its build is in the User-Agent (`wheredwepark/<build>`), which SQL reads with `current_setting('request.headers', true)::json->>'user-agent'`. Never base security on it: anyone can claim any version.
 - The iOS Shortcut sends a hand-written PostgREST request (`plugins/with-park-intent/swift/SupabaseParkClient.swift`), so the `parking_locations` write shape must stay compatible.
 - Edge functions are deployed manually (Supabase MCP or Dashboard). After deploying, check that the deployed source matches the repo.
 

@@ -1,6 +1,8 @@
 // Must load before the client: provides crypto.getRandomValues for PKCE.
 import '@/lib/crypto-polyfill';
+import { Platform } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
+import * as Application from 'expo-application';
 import * as SecureStore from 'expo-secure-store';
 
 // SecureStore adapter so auth tokens are stored encrypted on-device
@@ -13,7 +15,16 @@ const SecureStoreAdapter = {
 export const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 export const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
 
+// Requests from iPhones name the app's build on their own ("wheredwepark/46
+// CFNetwork/..."). Android's don't, so name it in the same form.
+// supabase/app_versions.sql counts people per version from it.
+const headers: Record<string, string> =
+  Platform.OS === 'android'
+    ? { 'User-Agent': `wheredwepark/${Application.nativeBuildVersion} (android)` }
+    : {};
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: { headers },
   auth: {
     storage: SecureStoreAdapter,
     autoRefreshToken: true,
