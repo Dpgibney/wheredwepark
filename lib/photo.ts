@@ -1,35 +1,70 @@
 import { File } from 'expo-file-system';
 
 /**
- * Reads a photo from the image picker for uploading, without its EXIF data.
- * Android's picker copies that over from the original photo, including the GPS
- * position where it was taken.
+ * Reads a photo from the image picker for uploading, without the data stored
+ * alongside the picture (EXIF and the like). Android's picker copies that over
+ * from the original photo, including the GPS position where it was taken.
  *
  * Not with fetch(): on Android, React Native's can't open file:// addresses.
  */
 export async function readPhoto(uri: string): Promise<ArrayBuffer> {
-  return withoutExif(await new File(uri).bytes());
+  return join(pictureParts(await new File(uri).bytes()));
 }
 
-// A JPEG starts with FF D8. Then come segments (FF, a type, a two-byte length,
-// the content) until the one that starts the image itself, type DA. EXIF data is
-// in segments of type E1. Other kinds of file don't match and stay as they are.
-function withoutExif(file: Uint8Array): ArrayBuffer {
-  const result = new Uint8Array(file.length);
-  let size = 0;
-  const keep = (from: number, to: number) => {
-    const part = file.subarray(from, to);
-    result.set(part, size);
-    size += part.length;
-  };
+// The picker gives a JPEG or a PNG. On iPhone it can also be a GIF, which can't
+// hold EXIF data. Anything else might, so it's refused rather than uploaded.
+function pictureParts(file: Uint8Array): Uint8Array[] {
+  const startsWith = (...bytes: number[]) => bytes.every((byte, i) => file[i] === byte);
+  if (startsWith(0xff, 0xd8)) return jpegParts(file);
+  if (startsWith(0x89, 0x50, 0x4e, 0x47)) return pngParts(file);
+  if (startsWith(0x47, 0x49, 0x46)) return [file];
+  throw new Error('Unsupported image format');
+}
 
-  keep(0, 2);
+// A JPEG is FF D8, then segments (FF, a type, a two-byte length, the content) up
+// to type DA, where the picture itself starts. Types from E0 on hold extra data.
+// Only E0, E2 and EE of those matter for showing it: they describe its colors.
+function jpegParts(file: Uint8Array): Uint8Array[] {
+  const parts = [file.subarray(0, 2)];
   let at = 2;
   while (file[at] === 0xff && file[at + 1] !== 0xda) {
+    const type = file[at + 1];
     const next = at + 2 + file[at + 2] * 256 + file[at + 3];
-    if (file[at + 1] !== 0xe1) keep(at, next);
+    if (type < 0xe0 || type === 0xe0 || type === 0xe2 || type === 0xee) {
+      parts.push(file.subarray(at, next));
+    }
     at = next;
   }
-  keep(at, file.length);
-  return result.buffer.slice(0, size);
+  if (file[at] !== 0xff) throw new Error('Damaged JPEG');
+  parts.push(file.subarray(at));
+  return parts;
+}
+
+// A PNG is 8 fixed bytes, then chunks: a four-byte length, a type, the content
+// and a four-byte checksum. These types are the picture and its colors.
+const PNG_PICTURE_CHUNKS = [
+  'IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND', 'sRGB', 'iCCP', 'gAMA', 'cHRM', 'cICP', 'sBIT',
+];
+
+function pngParts(file: Uint8Array): Uint8Array[] {
+  const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  const parts = [file.subarray(0, 8)];
+  let at = 8;
+  while (at < file.length) {
+    const next = at + 12 + view.getUint32(at);
+    const type = String.fromCharCode(...file.subarray(at + 4, at + 8));
+    if (PNG_PICTURE_CHUNKS.includes(type)) parts.push(file.subarray(at, next));
+    at = next;
+  }
+  return parts;
+}
+
+function join(parts: Uint8Array[]): ArrayBuffer {
+  const result = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    result.set(part, at);
+    at += part.length;
+  }
+  return result.buffer;
 }
