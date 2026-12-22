@@ -49,6 +49,7 @@ type PendingInvite = {
 export default function HomeScreen() {
   const [cars, setCars] = useState<Car[]>([]);
   const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([]);
+  const [invitesFailed, setInvitesFailed] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -108,6 +109,7 @@ export default function HomeScreen() {
       .eq('shared_with_user_id', user.id)
       .eq('status', 'pending');
 
+    setInvitesFailed(!!error);
     if (!error) setPendingInvites((data ?? []) as unknown as PendingInvite[]);
   }
 
@@ -217,7 +219,9 @@ export default function HomeScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
       contentContainerStyle={styles.listContent}
       ListHeaderComponent={
-        pendingInvites.length > 0 ? (
+        invitesFailed ? (
+          <Text style={styles.invitesError}>{t('home.invitesError')}</Text>
+        ) : pendingInvites.length > 0 ? (
           <View style={styles.invitesSection}>
             <Text style={shared.sectionLabel}>{t('home.pendingInvites')}</Text>
             {pendingInvites.map(invite => {
@@ -336,6 +340,15 @@ const styles = StyleSheet.create({
   },
   invitesSection: {
     marginBottom: 8,
+  },
+  invitesError: {
+    ...text.small,
+    color: colors.pendingText,
+    backgroundColor: colors.pendingBg,
+    borderWidth: 1,
+    borderColor: colors.pendingBorder,
+    borderRadius: 12,
+    padding: 16,
   },
   inviteCard: {
     backgroundColor: colors.brandLight,

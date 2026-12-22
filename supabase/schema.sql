@@ -581,8 +581,11 @@ revoke all on push_tokens from anon, authenticated;
 --    car is parked". Off unless the user turns it on.
 -- ------------------------------------------------------------
 
+-- user_id references auth.users, not profiles: a table keyed on both a car and
+-- a profile gives the API a second way from cars to profiles, and it then
+-- refuses the app's cars(profiles(...)) query as ambiguous.
 create table if not exists car_notification_prefs (
-  user_id         uuid not null references profiles(id) on delete cascade,
+  user_id         uuid not null references auth.users(id) on delete cascade,
   car_id          uuid not null references cars(id) on delete cascade,
   notify_on_park  boolean not null default false,
   primary key (user_id, car_id)

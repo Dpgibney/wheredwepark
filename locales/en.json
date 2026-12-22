@@ -6,6 +6,7 @@
   },
   "home": {
     "pendingInvites": "Pending Invites",
+    "invitesError": "Couldn't load your invites. Pull down to try again.",
     "declineInvite": "Decline Invite",
     "declineConfirm": "Decline access to \"{{name}}\"?",
     "decline": "Decline",
