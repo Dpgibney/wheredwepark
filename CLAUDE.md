@@ -61,7 +61,7 @@ This is a development-only build (requires `expo-dev-client`). Run `expo start` 
 - All Supabase queries are done directly inside screen components (no separate data layer/hooks).
 - `useFocusEffect` (from `@react-navigation/native`) is used to re-fetch data on screen focus.
 - `parking_locations` has a unique constraint on `car_id` — use `.upsert(..., { onConflict: 'car_id' })` to update.
-- Parking photos are stored in the `parking-images` Supabase Storage bucket at path `{car_id}/{random uuid}.jpg`. Access via signed URLs (1-hour expiry). Never reuse a name, and delete the photo being replaced: a signed link works for as long as its file exists, even for someone whose access was removed. Older app versions use `{car_id}/parking.jpg`.
+- Parking photos are stored in the `parking-images` Supabase Storage bucket at path `{car_id}/{random uuid}.jpg`. Access via signed URLs (1-hour expiry). Never reuse a name, and delete the photo being replaced: a signed link works for as long as its file exists, even for someone whose access was removed. Older app versions use `{car_id}/parking.jpg`. Read a picked photo with `readPhoto` (`lib/photo.ts`), not `fetch`: React Native can't fetch `file://` on Android, and `readPhoto` also removes the EXIF data, which can say where the photo was taken.
 
 **Sharing model:** A `car_shares` row starts with `status: 'pending'`. The recipient must accept on the home screen before they can view the car's location. The `user_has_car_access(car_id)` Postgres function (used in RLS policies) only grants access to `accepted` shares.
 

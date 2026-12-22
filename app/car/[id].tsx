@@ -27,6 +27,7 @@ import { KeyboardAvoidingView as KCKeyboardAvoidingView } from 'react-native-key
 import { supabase } from '@/lib/supabase';
 import { upsertParkingLocation } from '@/lib/parking';
 import { registerForPushNotifications } from '@/lib/notifications';
+import { readPhoto } from '@/lib/photo';
 import { Text, TextInput } from '@/components/ui/text';
 import { HeaderTextButton } from '@/components/ui/header-button';
 import { MAX_FONT_SCALE_TIGHT, text } from '@/constants/typography';
@@ -411,8 +412,7 @@ export default function CarDetailScreen() {
   async function uploadImage(uri: string) {
     setUploadingImage(true);
     try {
-      const response = await fetch(uri);
-      const arrayBuffer = await response.arrayBuffer();
+      const photo = await readPhoto(uri);
 
       // Every photo gets a new name. A signed link works for as long as its file
       // exists, so with one fixed name, a link kept by someone who has since lost
@@ -421,7 +421,7 @@ export default function CarDetailScreen() {
 
       const { error: uploadError } = await supabase.storage
         .from('parking-images')
-        .upload(path, arrayBuffer, { contentType: 'image/jpeg' });
+        .upload(path, photo, { contentType: 'image/jpeg' });
 
       if (uploadError) throw uploadError;
 
