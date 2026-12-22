@@ -107,7 +107,7 @@ supabase/                schema.sql, edge functions, SQL migrations/fixes
 
 - **Tables:** `profiles`, `cars`, `parking_locations`, `car_shares`, `support_requests`. Full schema in `supabase/schema.sql`.
 - **Access control:** Row Level Security throughout. The `user_has_car_access(car_id)` function grants access only to `accepted` shares.
-- **Storage:** parking photos live in the `parking-images` bucket at `{car_id}/parking.jpg`, served via short-lived signed URLs.
+- **Storage:** parking photos live in the `parking-images` bucket at `{car_id}/{random uuid}.jpg`, a new name for every photo, served via short-lived signed URLs.
 - **Edge Functions:** `contact-support` (emails support requests via Resend), `delete-account`, and `delete-car-assets`.
 
 > The Supabase project is administered through the Supabase Dashboard (no CLI workflow). Apply `schema.sql` and the `security_fixes*.sql` files via the SQL editor.

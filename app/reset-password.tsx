@@ -1,24 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  View,
   TouchableOpacity,
   StyleSheet,
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { supabase } from '@/lib/supabase';
+import { takeRecoveryPass } from '@/lib/password-recovery';
 import { Text, TextInput } from '@/components/ui/text';
 import { text } from '@/constants/typography';
 import { shared } from '@/styles/shared';
+import { colors } from '@/constants/colors';
 
 export default function ResetPasswordScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const { code } = useLocalSearchParams<{ code?: string }>();
+  const [allowed, setAllowed] = useState<boolean | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // The emailed link opens this screen with ?code= while app/_layout.tsx is still
+  // redeeming it. That then reopens the screen without the code, with a pass, or
+  // leaves it if the code is no good. So wait while there's a code.
+  useEffect(() => {
+    if (code) return;
+    const valid = takeRecoveryPass();
+    setAllowed(prev => prev || valid);
+  }, [code]);
 
   async function handleSave() {
     if (newPassword.length < 8) {
@@ -43,6 +57,15 @@ export default function ResetPasswordScreen() {
     Alert.alert(t('resetPassword.success'), t('resetPassword.successMessage'), [
       { text: 'OK', onPress: () => router.replace('/(tabs)') },
     ]);
+  }
+
+  if (allowed === false) return <Redirect href="/(tabs)" />;
+  if (!allowed) {
+    return (
+      <View style={shared.centered}>
+        <ActivityIndicator size="large" color={colors.brand} />
+      </View>
+    );
   }
 
   const disabled = loading || newPassword.length === 0 || confirmPassword.length === 0;

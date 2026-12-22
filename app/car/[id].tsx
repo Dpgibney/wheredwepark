@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import MapView, { Marker, Region } from 'react-native-maps';
+import { randomUUID } from 'expo-crypto';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
@@ -352,16 +353,23 @@ export default function CarDetailScreen() {
     ]);
   }
 
-  async function handleRemoveImage() {
-    const path = car?.parking_locations?.image_path;
-    if (!path) return;
+  // Deletes this car's stored photos, except `keep`. Clears the whole folder, so
+  // leftovers from interrupted uploads and older app versions go too.
+  async function deletePhotos(keep?: string) {
+    const bucket = supabase.storage.from('parking-images');
+    const { data: files, error: listError } = await bucket.list(id);
+    if (listError) throw listError;
 
+    const paths = files.map(file => `${id}/${file.name}`).filter(path => path !== keep);
+    if (paths.length === 0) return;
+    const { error } = await bucket.remove(paths);
+    if (error) throw error;
+  }
+
+  async function handleRemoveImage() {
     setUploadingImage(true);
     try {
-      const { error: storageError } = await supabase.storage
-        .from('parking-images')
-        .remove([path]);
-      if (storageError) throw storageError;
+      await deletePhotos();
 
       const { error: dbError } = await supabase
         .from('parking_locations')
@@ -406,12 +414,14 @@ export default function CarDetailScreen() {
       const response = await fetch(uri);
       const arrayBuffer = await response.arrayBuffer();
 
-      // Path: {car_id}/parking.jpg — one file per car, upsert replaces it
-      const path = `${id}/parking.jpg`;
+      // Every photo gets a new name. A signed link works for as long as its file
+      // exists, so with one fixed name, a link kept by someone who has since lost
+      // access would open every later photo as well.
+      const path = `${id}/${randomUUID()}.jpg`;
 
       const { error: uploadError } = await supabase.storage
         .from('parking-images')
-        .upload(path, arrayBuffer, { contentType: 'image/jpeg', upsert: true });
+        .upload(path, arrayBuffer, { contentType: 'image/jpeg' });
 
       if (uploadError) throw uploadError;
 
@@ -422,6 +432,8 @@ export default function CarDetailScreen() {
 
       if (dbError) throw dbError;
 
+      // The new photo is saved by now. If this fails, the next upload clears it.
+      await deletePhotos(path).catch(() => {});
       await fetchCar();
     } catch (e: any) {
       Alert.alert(t('carDetail.uploadFailed'), e?.message ?? t('carDetail.uploadPhotoError'));

@@ -51,13 +51,13 @@ This is a development-only build (requires `expo-dev-client`). Run `expo start` 
 
 **Supabase client:** `lib/supabase.ts` exports the singleton `supabase` client and the `Database` TypeScript interface. Auth tokens are stored encrypted via `expo-secure-store`. Use `Tables<'table_name'>` helper for typed row access.
 
-**Database tables:** `profiles`, `cars`, `parking_locations`, `car_shares`, `support_requests`, `push_tokens`, `car_notification_prefs`, `notification_log`, `app_min_versions`. The full schema is in `supabase/schema.sql`; changes to an existing project go in incremental, idempotent scripts alongside it (`security_fixes*.sql`, `notifications.sql`, `app_min_versions.sql`).
+**Database tables:** `profiles`, `cars`, `parking_locations`, `car_shares`, `support_requests`, `push_tokens`, `car_notification_prefs`, `notification_log`, `app_min_versions`, `invite_limits`. The full schema is in `supabase/schema.sql`; changes to an existing project go in incremental, idempotent scripts alongside it (`security_fixes*.sql`, `notifications.sql`, `app_min_versions.sql`, `invite_cards_fix.sql`).
 
 **Key data access patterns:**
 - All Supabase queries are done directly inside screen components (no separate data layer/hooks).
 - `useFocusEffect` (from `@react-navigation/native`) is used to re-fetch data on screen focus.
 - `parking_locations` has a unique constraint on `car_id` — use `.upsert(..., { onConflict: 'car_id' })` to update.
-- Parking photos are stored in the `parking-images` Supabase Storage bucket at path `{car_id}/parking.jpg`. Access via signed URLs (1-hour expiry).
+- Parking photos are stored in the `parking-images` Supabase Storage bucket at path `{car_id}/{random uuid}.jpg`. Access via signed URLs (1-hour expiry). Never reuse a name, and delete the photo being replaced: a signed link works for as long as its file exists, even for someone whose access was removed. Older app versions use `{car_id}/parking.jpg`.
 
 **Sharing model:** A `car_shares` row starts with `status: 'pending'`. The recipient must accept on the home screen before they can view the car's location. The `user_has_car_access(car_id)` Postgres function (used in RLS policies) only grants access to `accepted` shares.
 

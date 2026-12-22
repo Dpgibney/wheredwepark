@@ -144,7 +144,12 @@ export default function SettingsScreen() {
       setChangingPassword(false);
       return;
     }
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    // current_password lets the server's "Require current password" setting be
+    // turned on once older app versions, which don't send it, are gone.
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+      current_password: currentPassword,
+    });
     setChangingPassword(false);
     if (error) {
       Alert.alert(t('common.error'), error.message);

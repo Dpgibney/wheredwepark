@@ -64,10 +64,15 @@ create table parking_locations (
   car_id              uuid references cars(id) on delete cascade not null unique,
   latitude            double precision not null check (latitude between -90 and 90),
   longitude           double precision not null check (longitude between -180 and 180),
-  updated_by_user_id  uuid references profiles(id) not null,
+  updated_by_user_id  uuid references profiles(id) on delete set null,
   updated_at          timestamptz default now() not null,
   notes               text check (char_length(notes) <= 500),
-  image_path          text check (image_path is null or image_path = car_id::text || '/parking.jpg')
+  image_path          text,
+  -- Same names as the storage upload policy allows
+  constraint parking_locations_image_path_format
+    check (image_path is null
+      or image_path = car_id::text || '/parking.jpg'
+      or image_path ~ ('^' || car_id::text || '/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jpg$'))
 );
 
 -- ------------------------------------------------------------
@@ -152,6 +157,37 @@ create trigger on_auth_user_created
   for each row execute procedure handle_new_user();
 
 -- ------------------------------------------------------------
+-- TRIGGER: clear the password if a sign-up was repeated before the
+-- email was confirmed. Supabase Auth keeps the first password, which
+-- may belong to a stranger who registered the address before its owner
+-- did. The link still signs the owner in; after that they set a password
+-- with "Forgot password". (Repeat links are rate limited to one a
+-- minute, so a first sign-up never reaches 30 seconds.)
+-- ------------------------------------------------------------
+
+create or replace function public.clear_unproven_signup_password()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.email_confirmed_at is null
+     and new.email_confirmed_at is not null
+     and old.confirmation_sent_at > old.created_at + interval '30 seconds' then
+    new.encrypted_password := '';
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.clear_unproven_signup_password() from public, anon, authenticated;
+
+drop trigger if exists on_auth_user_confirmed on auth.users;
+create trigger on_auth_user_confirmed
+  before update of email_confirmed_at on auth.users
+  for each row execute function public.clear_unproven_signup_password();
+
+-- ------------------------------------------------------------
 -- ROW LEVEL SECURITY
 -- ------------------------------------------------------------
 
@@ -168,7 +204,9 @@ create policy "Users can view own profile"
 -- Allows a user to see profiles they are connected to via a shared vehicle
 -- (car owner <-> share recipient, and the profile who last updated a location
 -- on a car they can see). Used for owner names, invite cards, and
--- "last parked by" attribution.
+-- "last parked by" attribution. Invitees see who invited them, but owners only
+-- see an invitee's profile once they accept, so inviting an email doesn't
+-- reveal who it belongs to.
 create or replace function user_connected_to_profile(p_profile_id uuid)
 returns boolean
 language sql
@@ -191,6 +229,7 @@ as $$
     join car_shares cs on cs.car_id = c.id
     where c.owner_id = auth.uid()
       and cs.shared_with_user_id = p_profile_id
+      and cs.status = 'accepted'
   ) or exists (
     select 1 from parking_locations pl
     where pl.updated_by_user_id = p_profile_id
@@ -236,6 +275,17 @@ create trigger profiles_email_immutable_trigger
 -- on their confirmed login email in auth.users (profiles.email is copied at
 -- signup, before confirmation, and never updated), and the typed address is
 -- stored so the app can show pending invites without the invitee's profile.
+-- Limited to 20 tries per person per hour, counted in invite_limits (one row
+-- per person who has sent an invite; only this function touches it).
+create table invite_limits (
+  user_id       uuid primary key references auth.users on delete cascade,
+  window_start  timestamptz not null default now(),
+  used          integer not null default 1
+);
+
+alter table invite_limits enable row level security;
+revoke all on invite_limits from anon, authenticated;
+
 create or replace function invite_to_car(p_car_id uuid, p_email text)
 returns void
 language plpgsql
@@ -245,12 +295,24 @@ as $$
 declare
   v_email     text := lower(trim(p_email));
   v_recipient uuid;
+  v_used      integer;
 begin
   if not exists (
     select 1 from cars
     where id = p_car_id and owner_id = auth.uid()
   ) then
     raise exception 'not authorized' using errcode = '42501';
+  end if;
+
+  -- Count every try, registered or not, in windows of an hour. Going over
+  -- raises, which also undoes the count. PT429: see check_support_rate_limit.
+  insert into invite_limits as l (user_id) values (auth.uid())
+  on conflict (user_id) do update
+    set used = case when l.window_start < now() - interval '1 hour' then 1 else l.used + 1 end,
+        window_start = case when l.window_start < now() - interval '1 hour' then now() else l.window_start end
+  returning used into v_used;
+  if v_used > 20 then
+    raise exception 'Too many invites. Please try again in an hour.' using errcode = 'PT429';
   end if;
 
   select u.id into v_recipient
@@ -323,13 +385,7 @@ create policy "Users can view shares they are part of"
     or exists (select 1 from cars where id = car_id and owner_id = auth.uid())
   );
 
-create policy "Owners can create shares"
-  on car_shares for insert
-  with check (
-    exists (select 1 from cars where id = car_id and owner_id = auth.uid())
-    and status = 'pending'
-    and shared_with_user_id <> auth.uid()
-  );
+-- No insert policy: shares are only created by invite_to_car.
 
 create policy "Owners can delete shares"
   on car_shares for delete
@@ -346,11 +402,14 @@ create policy "Recipients can update share status"
   using (auth.uid() = shared_with_user_id)
   with check (auth.uid() = shared_with_user_id);
 
--- The update policy only pins shared_with_user_id, so without this guard a
--- recipient could re-point an existing share at any car (set car_id to a
--- victim's UUID + status='accepted') and self-grant access via
--- user_has_car_access. Lock car_id and shared_with_user_id so only status
--- can change — mirrors the parking_locations update trigger.
+-- The update policy covers the whole row, so limit what a recipient can change
+-- to accepting. Otherwise they could change the share's id (the owner's
+-- "Remove" would then match nothing), rewrite the address the owner sees, or
+-- go back to 'pending' to look like they never accepted. The trigger also stops
+-- a share being re-pointed at another car, which would grant access to it.
+revoke insert, update on car_shares from authenticated;
+grant update (status) on car_shares to authenticated;
+
 create or replace function enforce_car_share_update()
 returns trigger
 language plpgsql
@@ -362,6 +421,9 @@ begin
   end if;
   if new.shared_with_user_id <> old.shared_with_user_id then
     raise exception 'shared_with_user_id cannot be modified';
+  end if;
+  if old.status = 'accepted' and new.status <> 'accepted' then
+    raise exception 'an accepted share can only be deleted';
   end if;
   return new;
 end;
@@ -384,8 +446,9 @@ create policy "Users with access can upsert parking locations"
     and auth.uid() = updated_by_user_id
   );
 
--- Any user with car access can update (notes, image, etc.).
--- Attribution spoofing and car_id reassignment are blocked by the trigger below.
+-- Any user with car access can update (notes, image, etc.). The trigger below
+-- blocks car_id reassignment and records who moved the spot and when, whatever
+-- the client sends. Note and photo edits leave both alone.
 create policy "Users with access can update parking locations"
   on parking_locations for update
   using (user_has_car_access(car_id))
@@ -397,18 +460,23 @@ language plpgsql
 set search_path = public, pg_temp
 as $$
 begin
+  if tg_op = 'INSERT' then
+    new.updated_at := now();  -- the insert policy already checks the name
+    return new;
+  end if;
   if new.car_id <> old.car_id then
     raise exception 'car_id cannot be modified';
   end if;
-  -- IS DISTINCT FROM: updated_by_user_id is nullable (ON DELETE SET NULL), and
-  -- a plain <> comparison is never true against NULL, which would let a user
-  -- forge attribution once the column has been nulled. Transition to NULL must
-  -- stay allowed — the FK's SET NULL update fires this trigger with no auth
-  -- context.
-  if new.updated_by_user_id is distinct from old.updated_by_user_id
-     and new.updated_by_user_id is not null
-     and new.updated_by_user_id <> auth.uid() then
-    raise exception 'updated_by_user_id can only be set to the current user';
+  -- Deleting an account clears updated_by_user_id through its foreign key,
+  -- with nobody signed in.
+  if auth.uid() is null then
+    return new;
+  end if;
+  if (new.latitude, new.longitude, new.updated_by_user_id, new.updated_at)
+     is distinct from
+     (old.latitude, old.longitude, old.updated_by_user_id, old.updated_at) then
+    new.updated_by_user_id := auth.uid();
+    new.updated_at := now();
   end if;
   return new;
 end;
@@ -416,7 +484,7 @@ $$;
 
 drop trigger if exists enforce_parking_location_update_trigger on parking_locations;
 create trigger enforce_parking_location_update_trigger
-  before update on parking_locations
+  before insert or update on parking_locations
   for each row execute procedure enforce_parking_location_update();
 
 -- ------------------------------------------------------------
@@ -505,16 +573,32 @@ create policy "Users with car access can view parking images"
   using (bucket_id = 'parking-images'
     and user_has_car_access((storage.foldername(name))[1]::uuid));
 
--- Writes are pinned to the {car_id}/parking.jpg path the app enforces in code,
--- so a shared user can't fill the owner's folder with extra files. The folder
--- is round-tripped through ::uuid::text because the ::uuid cast alone also
--- accepts upper-case and re-hyphenated spellings of the same car id.
+-- Every photo is uploaded under a new name, {car_id}/{random uuid}.jpg. A signed
+-- link works for as long as its file exists, so with a reused name, a link kept
+-- by a removed guest would open later photos too. The app deletes the photo it
+-- replaces; the count stops a car being used as file storage, and is per person
+-- so a guest can't use up the owner's share. {car_id}/parking.jpg is the only
+-- name older app versions use.
+-- The folder is round-tripped through ::uuid::text because the ::uuid cast alone
+-- also accepts upper-case and re-hyphenated spellings of the same car id.
 -- SELECT/DELETE stay permissive so owners can clean up any pre-existing extras.
 create policy "Users with car access can upload parking images"
   on storage.objects for insert
   with check (bucket_id = 'parking-images'
-    and user_has_car_access((storage.foldername(name))[1]::uuid)
-    and name = ((storage.foldername(name))[1])::uuid::text || '/parking.jpg');
+    and user_has_car_access(((storage.foldername(name))[1])::uuid)
+    and (
+      name = ((storage.foldername(name))[1])::uuid::text || '/parking.jpg'
+      or (
+        name ~ ('^' || ((storage.foldername(name))[1])::uuid::text
+                || '/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jpg$')
+        and (
+          select count(*) from storage.objects o
+          where o.bucket_id = 'parking-images'
+            and o.owner_id = auth.uid()::text
+            and o.name like (storage.foldername(objects.name))[1] || '/%'
+        ) < 3
+      )
+    ));
 
 create policy "Users with car access can update parking images"
   on storage.objects for update

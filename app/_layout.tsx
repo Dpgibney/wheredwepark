@@ -11,6 +11,7 @@ import { parkBridge } from '@/lib/parkBridge';
 import { checkAppVersion, VersionStatus } from '@/lib/app-version';
 import { clearSignInFromPreviousInstall } from '@/lib/install-marker';
 import { registerForPushNotifications, routeForNotification, stopPushOnThisDevice } from '@/lib/notifications';
+import { hasRecoveryPass, issueRecoveryPass } from '@/lib/password-recovery';
 import { UpdateRequired } from '@/components/update-required';
 import { colors } from '@/constants/colors';
 import { stackScreenOptions } from '@/constants/navigation';
@@ -156,6 +157,7 @@ export default function RootLayout() {
       // verifier when this install requested a reset) but leaves it off the type.
       const { redirectType } = data as typeof data & { redirectType?: string | null };
       if (redirectType === 'PASSWORD_RECOVERY') {
+        issueRecoveryPass();
         navigate('/reset-password');
       }
       // Sign-up confirmation: onAuthStateChange picks up the new session and
@@ -190,7 +192,9 @@ export default function RootLayout() {
 
     if (!session && !inAuthGroup) {
       router.replace('/(auth)/login');
-    } else if (session && inAuthGroup) {
+    } else if (session && inAuthGroup && !hasRecoveryPass()) {
+      // Redeeming a reset code also signs the user in. Without the check above,
+      // this would then replace the reset-password screen handleUrl just opened.
       router.replace('/(tabs)');
     }
   }, [session, loading, segments]);

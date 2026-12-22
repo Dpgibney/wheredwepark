@@ -4,9 +4,8 @@
 -- Run this in the Supabase SQL Editor.
 --
 -- Step 1 of 2 for the invite display-name leak, and safe for every
--- app version (older apps ignore the new column). Step 2, at the
--- bottom and commented out, should only run once most users are on
--- an app version that shows invited_email for pending invites.
+-- app version (older apps ignore the new column). Step 2 is in
+-- security_fixes_6.sql.
 -- ============================================================
 
 -- ------------------------------------------------------------
@@ -82,41 +81,6 @@ revoke all on function invite_to_car(uuid, text) from public;
 grant execute on function invite_to_car(uuid, text) to authenticated;
 
 -- ------------------------------------------------------------
--- STEP 2: run LATER, once most users have an app version that
--- shows invited_email for pending invites. Older versions will show
--- "—" for pending invites after this.
---
--- Owners then see a pending invitee's profile (display name, email,
--- signup date) only after the invitee accepts. Inviters stay visible
--- to invitees (branch 1), so invite cards keep working.
+-- STEP 2, hiding pending invitees' profiles from owners, is now part
+-- of security_fixes_6.sql.
 -- ------------------------------------------------------------
-
--- create or replace function user_connected_to_profile(p_profile_id uuid)
--- returns boolean
--- language sql
--- security definer
--- stable
--- set search_path = public, pg_temp
--- as $$
---   select exists (
---     select 1 from cars c
---     where c.owner_id = p_profile_id
---       and (
---         c.owner_id = auth.uid()
---         or exists (
---           select 1 from car_shares cs
---           where cs.car_id = c.id and cs.shared_with_user_id = auth.uid()
---         )
---       )
---   ) or exists (
---     select 1 from cars c
---     join car_shares cs on cs.car_id = c.id
---     where c.owner_id = auth.uid()
---       and cs.shared_with_user_id = p_profile_id
---       and cs.status = 'accepted'
---   ) or exists (
---     select 1 from parking_locations pl
---     where pl.updated_by_user_id = p_profile_id
---       and user_has_car_access(pl.car_id)
---   );
--- $$;

@@ -104,14 +104,17 @@ export default function ShareScreen() {
           text: isPending ? t('share.cancelInvite') : t('share.remove'),
           style: 'destructive',
           onPress: async () => {
+            // Delete by person, then reload: a delete that matches nothing isn't
+            // an error, and the list must show who really still has access.
             const { error } = await supabase
               .from('car_shares')
               .delete()
-              .eq('id', share.id);
+              .eq('car_id', carId)
+              .eq('shared_with_user_id', share.shared_with_user_id);
             if (error) {
               Alert.alert(t('common.error'), error.message);
             } else {
-              setShares(prev => prev.filter(s => s.id !== share.id));
+              fetchShares();
             }
           },
         },
@@ -174,9 +177,8 @@ export default function ShareScreen() {
             renderItem={({ item, index }) => {
               const profile = item.profiles;
               const isPending = item.status === 'pending';
-              // Pending invites show the address that was typed rather than the
-              // invitee's profile, so this keeps working once the server stops
-              // revealing pending invitees' profiles (security_fixes_5.sql).
+              // Pending invites show the address that was typed: the server hides
+              // an invitee's profile until they accept (user_connected_to_profile).
               const pendingEmail = item.invited_email ?? profile?.email;
               const showAcceptedHeader =
                 index === pendingShares.length && acceptedShares.length > 0;
