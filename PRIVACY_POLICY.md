@@ -1,6 +1,6 @@
 # Privacy Policy — Where'd We Park
 
-**Effective date: 2026-10-06**
+**Effective date: 2026-12-22**
 
 This privacy policy applies to the Where'd We Park mobile application (the "App"), provided by Daniel Gibney ("we", "us") as a free, ad-supported service. It explains what information the App collects, how it is used and shared, and the choices you have.
 
@@ -32,11 +32,11 @@ You can decline the location permission and still use the App by placing parking
 
 Sharing vehicles is a core feature of the App. If you share a vehicle, or accept a share from someone else, be aware of what becomes visible:
 
-- To invite someone, you enter their email address. We use it to look up whether a matching account exists. If one does, we save the address with the invitation, the person sees it in the App (and gets a notification, if they allow notifications), and you can see their display name and email address in your sharing list, even before they respond.
+- To invite someone, you enter their email address. We use it to look up whether a matching account exists. If one does, we save the address with the invitation, and the person sees it in the App (and gets a notification, if they allow notifications). Until they accept, your sharing list shows only the address you entered. After that, it shows their display name and email address.
 - Before accepting, the person you invite can see the vehicle's name, icon, and license plate, and your display name and email address.
 - Everyone a vehicle is shared with (after accepting) can see that vehicle's saved parking location, the time it was parked, the note and photo attached to it, the vehicle's name and license plate, and the display name and email address of the person who last saved the spot.
 - Shared users can also update the parking location, note, and photo.
-- You can stop sharing at any time: owners can revoke a share, and recipients can leave a shared vehicle. Doing so removes the other person's access right away, although a photo their App had already loaded can stay viewable for up to an hour.
+- You can stop sharing at any time: owners can revoke a share, and recipients can leave a shared vehicle. Doing so removes the other person's access right away, with one exception: a link they saved to a parking photo can keep working until that photo is removed, or replaced using the latest version of the App, and for up to an hour after that.
 
 Do not share a vehicle with anyone you do not want to see this information.
 
@@ -65,7 +65,7 @@ For details on how Google uses this data, see [Google's privacy policy](https://
 
 ## Information collected automatically
 
-Apart from the advertising SDK described above, the App does not contain analytics or tracking SDKs, and it does not track which screens you visit or how long you use it. Like virtually all internet services, our hosting providers automatically record routine technical information when your device communicates with our servers (such as IP addresses) in short-lived operational logs.
+Apart from the advertising SDK described above, the App does not contain analytics or tracking SDKs, and it does not track which screens you visit or how long you use it. Like virtually all internet services, our hosting providers automatically record routine technical information when your device communicates with our servers (such as IP addresses) in short-lived operational logs. Each sign-in is also stored with the IP address, App version, and (on iPhone) system version it was last used with, until you sign out or delete your account. We use the App version to count how many people use each version, so that we know when an old one can be retired.
 
 ## Service providers
 
@@ -109,7 +109,7 @@ Uninstalling the App removes it from your device but does not delete your accoun
 
 ## Security
 
-We take reasonable measures to protect your information. Data is encrypted in transit, authentication tokens are stored encrypted on your device, parking photos are kept in private storage accessible only via short-lived signed links, and database access rules ensure each user can only read data for their own vehicles, vehicles shared with them, and invitations they have received. No method of transmission or storage is completely secure, so we cannot guarantee absolute security.
+We take reasonable measures to protect your information. Data is encrypted in transit, authentication tokens are stored encrypted on your device, parking photos are kept in private storage accessible only via signed links, and database access rules ensure each user can only read data for their own vehicles, vehicles shared with them, and invitations they have received. No method of transmission or storage is completely secure, so we cannot guarantee absolute security.
 
 ## Children
 
