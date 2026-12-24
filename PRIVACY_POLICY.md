@@ -1,6 +1,6 @@
 # Privacy Policy — Where'd We Park
 
-**Effective date: 2026-12-22**
+**Effective date: 2026-12-24**
 
 This privacy policy applies to the Where'd We Park mobile application (the "App"), provided by Daniel Gibney ("we", "us") as a free, ad-supported service. It explains what information the App collects, how it is used and shared, and the choices you have.
 
@@ -36,7 +36,7 @@ Sharing vehicles is a core feature of the App. If you share a vehicle, or accept
 - Before accepting, the person you invite can see the vehicle's name, icon, and license plate, and your display name and email address.
 - Everyone a vehicle is shared with (after accepting) can see that vehicle's saved parking location, the time it was parked, the note and photo attached to it, the vehicle's name and license plate, and the display name and email address of the person who last saved the spot.
 - Shared users can also update the parking location, note, and photo.
-- You can stop sharing at any time: owners can revoke a share, and recipients can leave a shared vehicle. Doing so removes the other person's access right away, with one exception: a link they saved to a parking photo can keep working until that photo is removed, or replaced using the latest version of the App, and for up to an hour after that.
+- You can stop sharing at any time: owners can revoke a share, and recipients can leave a shared vehicle. Doing so removes the other person's access right away, with one exception: a link they saved to a parking photo can keep working until that photo is removed, or replaced using a version of the App newer than 1.1.0, and for up to an hour after that.
 
 Do not share a vehicle with anyone you do not want to see this information.
 
