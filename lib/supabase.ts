@@ -23,8 +23,29 @@ const headers: Record<string, string> =
     ? { 'User-Agent': `wheredwepark/${Application.nativeBuildVersion} (android)` }
     : {};
 
+// Redeeming the code from an emailed link is the first request the app makes when
+// it comes back from the browser, and the phone may have dropped its connection
+// in the meantime. iPhones repeat a failed GET by themselves but never a POST like
+// this one, and supabase-js deletes its half of the code after a single failure
+// (supabase-js issue 2926), so the link would be lost. Repeating the request is
+// safe: the server accepts each code only once.
+const RETRY_DELAYS_MS = [300, 1000, 3000];
+
+const fetchWithRetry: typeof fetch = async (input, init) => {
+  if (String(input).includes('grant_type=pkce')) {
+    for (const delay of RETRY_DELAYS_MS) {
+      try {
+        return await fetch(input, init);
+      } catch {
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
+  }
+  return fetch(input, init);
+};
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  global: { headers },
+  global: { headers, fetch: fetchWithRetry },
   auth: {
     storage: SecureStoreAdapter,
     autoRefreshToken: true,

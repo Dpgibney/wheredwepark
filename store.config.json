@@ -19,7 +19,7 @@
         "supportUrl": "https://dpgibney.github.io/wheredwepark/index.html",
         "title": "wheredwepark",
         "privacyPolicyUrl": "https://dpgibney.github.io/wheredwepark/privacy.html",
-        "releaseNotes": "What's new in 1.1.1:\n• Fixed invitations that didn't show up on the home screen. If they can't load, the app now tells you.\n• Fixed password reset emails: opening one while the app was closed could skip the screen for choosing a new password.\n• Settings now shows your email right away, and your name loads more reliably on a poor connection.\n• Security improvements for sharing, parking photos and password changes.",
+        "releaseNotes": "What's new in 1.1.1:\n• Fixed invitations that didn't show up on the home screen. If they can't load, the app now tells you.\n• Fixed links in password reset and confirmation emails: the app could say a link had expired when it hadn't.\n• Settings now shows your email right away, and your name loads more reliably on a poor connection.\n• Security improvements for sharing, parking photos and password changes.",
         "marketingUrl": "https://dpgibney.github.io/wheredwepark/"
       }
     },

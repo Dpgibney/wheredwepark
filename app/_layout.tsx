@@ -3,7 +3,11 @@ import { ActivityIndicator, Alert, AppState, Linking, StyleSheet, View } from 'r
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
-import { Session } from '@supabase/supabase-js';
+import {
+  isAuthPKCECodeVerifierMissingError,
+  isAuthRetryableFetchError,
+  Session,
+} from '@supabase/supabase-js';
 import { useTranslation } from 'react-i18next';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { supabase, supabaseUrl, supabaseAnonKey } from '@/lib/supabase';
@@ -147,7 +151,13 @@ export default function RootLayout() {
 
       const { data, error } = await supabase.auth.exchangeCodeForSession(code);
       if (error) {
-        Alert.alert(t('layout.linkInvalidTitle'), t('layout.linkExpiredMessage'));
+        if (isAuthRetryableFetchError(error)) {
+          Alert.alert(t('layout.linkFailedTitle'), t('layout.linkOfflineMessage'));
+        } else if (isAuthPKCECodeVerifierMissingError(error)) {
+          Alert.alert(t('layout.linkFailedTitle'), t('layout.linkOtherPhoneMessage'));
+        } else {
+          Alert.alert(t('layout.linkInvalidTitle'), t('layout.linkExpiredMessage'));
+        }
         // Don't leave someone on the reset-password screen without a session.
         const { data: { session } } = await supabase.auth.getSession();
         navigate(session ? '/(tabs)' : '/(auth)/login');

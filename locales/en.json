@@ -239,6 +239,9 @@
     "resetPassword": "Set New Password",
     "linkInvalidTitle": "Link Invalid or Expired",
     "linkExpiredMessage": "This link has already been used or has expired. Please sign in or request a new one.",
+    "linkFailedTitle": "Couldn't Open Link",
+    "linkOfflineMessage": "The app couldn't reach the server. Check your connection, then sign in or request a new link.",
+    "linkOtherPhoneMessage": "This link works only once, and only on the phone that requested it. Please sign in or request a new one.",
     "about": "About",
     "siriShortcut": "Auto-park with Siri",
     "linkOutdatedMessage": "This link was sent by an older version of the app. Please request a new one."
