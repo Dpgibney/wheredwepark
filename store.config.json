@@ -10,14 +10,26 @@
       "en-US": {
         "description": "This app serves as a hub for sharing where you parked with others. Easily see where your vehicle is parked, when it was parked, and who parked it last.\n\nAdd photos and notes such as \"3rd floor of the parking garage, turn left exiting the elevator\" to never lose track of your car again.\n\nPairs with Google Maps and Apple Maps to easily provide directions to your car.\n\nDo you share a bike or a motorcycle? Track the location of multiple vehicles at once.\n\nCompatible with iOS shortcuts to enable actions such as saving your vehicle's location automatically when your phone disconnects from your vehicles Bluetooth!",
         "keywords": [
-          "Parking",
-          "Location",
-          "Sharing",
-          "Vehicles"
+          "locator",
+          "garage",
+          "spot",
+          "finder",
+          "reminder",
+          "vehicle",
+          "couples",
+          "park",
+          "where",
+          "did",
+          "my",
+          "bluetooth",
+          "shared",
+          "parked",
+          "map"
         ],
         "promoText": "Never have to send a \"Where'd you park?\" text again! Useful for couples, families, or anyone who shares a car that need to keep each other informed about their locations.",
         "supportUrl": "https://dpgibney.github.io/wheredwepark/index.html",
-        "title": "wheredwepark",
+        "title": "wheredwepark: Find Our Car",
+        "subtitle": "Family car location sharing",
         "privacyPolicyUrl": "https://dpgibney.github.io/wheredwepark/privacy.html",
         "releaseNotes": "What's new in 1.1.1:\n• Fixed invitations that didn't show up on the home screen. If they can't load, the app now tells you.\n• Fixed links in password reset and confirmation emails: the app could say a link had expired when it hadn't.\n• Settings now shows your email right away, and your name loads more reliably on a poor connection.\n• Security improvements for sharing, parking photos and password changes.",
         "marketingUrl": "https://dpgibney.github.io/wheredwepark/"
